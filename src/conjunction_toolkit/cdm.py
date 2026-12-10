@@ -45,8 +45,14 @@ class ConjunctionObject:
     tca: datetime
 
     def __post_init__(self) -> None:
+        if self.covariance.value.shape not in ((3, 3), (6, 6)):
+            raise ValueError("Object covariance must have shape (3, 3) or (6, 6)")
+
+        self.position_covariance = Covariance(self.covariance.value[:3, :3].copy())
+
         if self.reference_frame == "ITRF": 
             self._convert_frame()
+        self.rtn_frame = rtn_frame(self.position, self.velocity)
 
     def _convert_frame(self) -> None:
         position_inertial, velocity_inertial = itrf_to_gcrs_state(self.position, 
@@ -116,8 +122,8 @@ class ConjunctionEvent:
     def _get_covariance(self):
 
         # RTN Covariances
-        covariance_object1_rtn = self.object1.covariance
-        covariance_object2_rtn = self.object2.covariance
+        covariance_object1_rtn = self.object1.position_covariance
+        covariance_object2_rtn = self.object2.position_covariance
 
         # RTN Frame 
         R_in2rtn_object1 = rtn_frame(self.object1.position, self.object1.velocity)
@@ -138,14 +144,14 @@ class ConjunctionEvent:
 
         # Primary and Secondary
         fig, ax = plt.subplots(figsize=(8, 7))
-        ax.plot(0, 0, 'bx', markersize=8, label='Primary')
-        ax.plot(self.miss_vector[0], self.miss_vector[1], 'rx', markersize=8, label='Secondary')
+        ax.plot(0, 0, 'bx', markersize=12, label='Primary', linewidth=4.0)
+        ax.plot(self.miss_vector[0], self.miss_vector[1], 'rx', markersize=12, label='Secondary', linewidth=4.0)
         ax.plot([0, self.miss_vector[0]], [0, self.miss_vector[1]], 'k', linestyle='--', label='Miss Vector')
 
         # Ellipses
-        ellipse_1sigma = covariance_ellipse_points(self.covariance_enc, 1, 200, mean=self.miss_vector)
-        ellipse_2sigma = covariance_ellipse_points(self.covariance_enc, 2, 200, mean=self.miss_vector)
-        ellipse_3sigma = covariance_ellipse_points(self.covariance_enc, 3, 200, mean=self.miss_vector)
+        ellipse_1sigma = covariance_ellipse_points(self.covariance_enc, 1, 1000, mean=self.miss_vector)
+        ellipse_2sigma = covariance_ellipse_points(self.covariance_enc, 2, 1000, mean=self.miss_vector)
+        ellipse_3sigma = covariance_ellipse_points(self.covariance_enc, 3, 1000, mean=self.miss_vector)
         ax.plot(ellipse_1sigma[:, 0], ellipse_1sigma[:, 1], '-', color='red', label=r'1$\sigma$')
         ax.plot(ellipse_2sigma[:, 0], ellipse_2sigma[:, 1], '-', color='orange', label=r"2$\sigma$")
         ax.plot(ellipse_3sigma[:, 0], ellipse_3sigma[:, 1], '-', color='green', label=r'3$\sigma$')
@@ -160,12 +166,13 @@ class ConjunctionEvent:
 
         ax.set_xlim([-farthest_point*1.1, farthest_point*1.1])
         ax.set_ylim([-farthest_point*1.1, farthest_point*1.1])
-        ax.set_xlabel("Encounter x [m]")
-        ax.set_ylabel("Encounter y [m]")
-        ax.set_title("Encounter-plane uncertainty at TCA")
-        ax.legend()
+        ax.set_xlabel("Encounter x [m]", fontsize=18)
+        ax.set_ylabel("Encounter y [m]", fontsize=18)
+        ax.set_title("Encounter-plane uncertainty at TCA", fontsize=18)
+        ax.legend(fontsize=18)
         ax.grid(True)
         ax.set_aspect("equal", adjustable='box')
+        ax.tick_params(axis="both", which="major", labelsize=15)
 
         plt.show()
 
@@ -262,9 +269,9 @@ class ConjunctionEvent:
             "Velocity [m/s]: "
             f"{np.array2string(conjunction_object.velocity, precision=3)}"
         )
-        print("RTN covariance [m²]:")
+        print("RTN position covariance [m²]:")
         print(np.array2string(
-            conjunction_object.covariance.value,
+            conjunction_object.position_covariance.value,
             precision=3,
             suppress_small=False,
         ))
@@ -273,6 +280,32 @@ class ConjunctionEvent:
             print(f"Collision area: {conjunction_object.area_pc:.3f} m²")
 
     
+    def event_summary(self) -> str:
+        # Principal uncertainty directions in the encounter plane
+        eigenvalues = np.linalg.eigvalsh(self.covariance_enc.value)
+        sigma = np.sqrt(np.maximum(eigenvalues, 0.0))[::-1]
+
+        lines = [
+            "CONJUNCTION EVENT",
+            "",
+            f"TCA                  {self.tca:%Y-%m-%d %H:%M:%S}",
+            f"Primary object       {self.object1.name}",
+            f"Secondary object     {self.object2.name}",
+            "",
+            "ENCOUNTER GEOMETRY",
+            f"Miss distance        {self.miss_distance:.2f} m",
+            f"Relative speed       {self.relative_speed / 1000:.3f} km/s",
+            "",
+            "COLLISION RISK",
+            f"Collision probability {self.poc:.3e}" if self.poc is not None
+                else "Collision probability Not evaluated",
+            f"Hard-body radius     {self.hbr:.2f} m" if self.hbr is not None
+                else "Hard-body radius     Not available",
+            f"1σ ellipse semi-axes  {sigma[0]:.2f} × {sigma[1]:.2f} m",
+        ]
+
+        return print("\n".join(lines))
+
         
 
 class ConjunctionDataMessage:

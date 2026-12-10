@@ -92,6 +92,30 @@ def test_covariance_transformation() -> None:
 
     np.testing.assert_allclose(P_in.value, expected_P_in)
 
+def test_state_covariance_transformation() -> None:
+
+    R_in2RTN = np.array([
+        [0.0, 1.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+    ])
+    P_position = np.diag([100.0, 400.0, 900.0])
+    P_velocity = np.diag([1.0, 4.0, 9.0])
+    P_cross = np.diag([5.0, 10.0, 20.0])
+    P_state_rtn = np.block([
+        [P_position, P_cross],
+        [P_cross, P_velocity],
+    ])
+
+    expected_P_state_in = np.block([
+        [np.diag([400.0, 100.0, 900.0]), np.diag([10.0, 5.0, 20.0])],
+        [np.diag([10.0, 5.0, 20.0]), np.diag([4.0, 1.0, 9.0])],
+    ])
+
+    P_state_in = transform_covariance(Covariance(P_state_rtn), R_in2RTN.T)
+
+    np.testing.assert_allclose(P_state_in.value, expected_P_state_in)
+
 def test_validate_covariance_accepts_semidefinite_matrix() -> None:
     covariance = np.diag([1.0, 0.0])
 

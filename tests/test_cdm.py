@@ -97,6 +97,10 @@ def test_cdm_builds_conjunction_event(
         event.object1.covariance.value,
         expected_covariance,
     )
+    np.testing.assert_allclose(
+        event.object1.position_covariance.value,
+        expected_covariance,
+    )
 
     np.testing.assert_allclose(
         event.miss_distance,
@@ -133,15 +137,36 @@ def test_esa_event_adapter_preserves_geometry() -> None:
         "t_ct_r": 0.0,
         "t_cn_r": 0.0,
         "t_cn_t": 0.0,
+        "t_sigma_rdot": 1.0,
+        "t_sigma_tdot": 2.0,
+        "t_sigma_ndot": 3.0,
         "c_sigma_r": 15.0,
         "c_sigma_t": 25.0,
         "c_sigma_n": 35.0,
         "c_ct_r": 0.0,
         "c_cn_r": 0.0,
         "c_cn_t": 0.0,
+        "c_sigma_rdot": 1.5,
+        "c_sigma_tdot": 2.5,
+        "c_sigma_ndot": 3.5,
+        "t_span":1.0, 
+        "c_span":1.0
     })
 
+    correlations = [
+        "ctdot_rdot", "cndot_rdot", "cndot_tdot",
+        "crdot_r", "crdot_t", "crdot_n",
+        "ctdot_r", "ctdot_t", "ctdot_n",
+        "cndot_r", "cndot_t", "cndot_n",
+    ]
+    for prefix in ("t", "c"):
+        for correlation in correlations:
+            row[f"{prefix}_{correlation}"] = 0.0
+
     event, maneuver_epoch = esa_event_to_cdm(row)
+
+    assert event.object1.covariance.value.shape == (6, 6)
+    assert event.object1.position_covariance.value.shape == (3, 3)
 
     np.testing.assert_allclose(
         event.miss_distance,

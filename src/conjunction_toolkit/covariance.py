@@ -31,6 +31,17 @@ class Covariance:
 
         return Covariance(rot_matrix @ self.value @ rot_matrix.T)
 
+    def propagate(self, 
+                  state_transition_matrix: np.ndarray) -> Self:
+
+        P_new = state_transition_matrix @ self.value @ state_transition_matrix.T
+
+        return Covariance(P_new)
+
+
+
+
+
         
          
 
@@ -93,10 +104,22 @@ def transform_covariance(
     covariance_source: Covariance,
     rotation_source_to_target: np.ndarray,
 ) -> Covariance:
-    """Transform a covariance between orthonormal coordinate frames."""
+    """Transform a position or Cartesian-state covariance between frames."""
 
-    validate_covariance(covariance_source, 3)
-    rotated_covariance = rotation_source_to_target @ covariance_source.value @ rotation_source_to_target.T
+    if rotation_source_to_target.shape != (3, 3):
+        raise ValueError("Rotation matrix must have shape (3, 3)")
+
+    if covariance_source.value.shape == (3, 3):
+        transformation = rotation_source_to_target
+        expected_dimension = 3
+    elif covariance_source.value.shape == (6, 6):
+        transformation = np.kron(np.identity(2), rotation_source_to_target)
+        expected_dimension = 6
+    else:
+        raise ValueError("Covariance must have shape (3, 3) or (6, 6)")
+
+    validate_covariance(covariance_source, expected_dimension)
+    rotated_covariance = transformation @ covariance_source.value @ transformation.T
 
     return Covariance(rotated_covariance)
 

@@ -107,23 +107,56 @@ def test_esa_covariance_reconstruction() -> None:
         "t_ct_r": 0.5,
         "t_cn_r": -0.25,
         "t_cn_t": 0.1,
+        "t_sigma_rdot": 0.2,
+        "t_sigma_tdot": 0.3,
+        "t_sigma_ndot": 0.4,
+        "t_ctdot_rdot": 0.2,
+        "t_cndot_rdot": -0.25,
+        "t_cndot_tdot": 0.1,
+        "t_crdot_r": 0.1,
+        "t_crdot_t": 0.2,
+        "t_crdot_n": 0.3,
+        "t_ctdot_r": -0.1,
+        "t_ctdot_t": -0.2,
+        "t_ctdot_n": -0.3,
+        "t_cndot_r": 0.05,
+        "t_cndot_t": 0.1,
+        "t_cndot_n": 0.15,
         "c_sigma_r": 1.0,
         "c_sigma_t": 2.0,
         "c_sigma_n": 3.0,
         "c_ct_r": 0.0,
         "c_cn_r": 0.0,
         "c_cn_t": 0.0,
+        "c_sigma_rdot": 0.1,
+        "c_sigma_tdot": 0.2,
+        "c_sigma_ndot": 0.3,
+        "c_ctdot_rdot": 0.0,
+        "c_cndot_rdot": 0.0,
+        "c_cndot_tdot": 0.0,
+        "c_crdot_r": 0.0,
+        "c_crdot_t": 0.0,
+        "c_crdot_n": 0.0,
+        "c_ctdot_r": 0.0,
+        "c_ctdot_t": 0.0,
+        "c_ctdot_n": 0.0,
+        "c_cndot_r": 0.0,
+        "c_cndot_t": 0.0,
+        "c_cndot_n": 0.0,
     })
 
     target_covariance, chaser_covariance = esa_covariances(row)
 
     expected_target = np.array([
-        [4.0, 3.0, -2.0],
-        [3.0, 9.0, 1.2],
-        [-2.0, 1.2, 16.0],
+        [4.0, 3.0, -2.0, 0.04, -0.06, 0.04],
+        [3.0, 9.0, 1.2, 0.12, -0.18, 0.12],
+        [-2.0, 1.2, 16.0, 0.24, -0.36, 0.24],
+        [0.04, 0.12, 0.24, 0.04, 0.012, -0.02],
+        [-0.06, -0.18, -0.36, 0.012, 0.09, 0.012],
+        [0.04, 0.12, 0.24, -0.02, 0.012, 0.16],
     ])
 
-    expected_chaser = np.diag([1.0, 4.0, 9.0])
+    expected_chaser = np.diag([1.0, 4.0, 9.0, 0.01, 0.04, 0.09])
 
     np.testing.assert_allclose(
         target_covariance.value,

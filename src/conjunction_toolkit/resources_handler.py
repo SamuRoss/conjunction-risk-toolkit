@@ -39,23 +39,66 @@ def get_esa_file(data_path) -> pd.DataFrame:
         "relative_velocity_r",
         "relative_velocity_t",
         "relative_velocity_n", 
+        "max_risk_estimate",
+        "max_risk_scaling",
+        "mahalanobis_distance",     
+        "t_position_covariance_det",
+        "c_position_covariance_det", 
+        "t_span",
+
+        # Target Position Covariance
         "t_sigma_r", 
         "t_sigma_t", 
         "t_sigma_n", 
         "t_ct_r", 
         "t_cn_r", 
         "t_cn_t", 
+
+        # Chaser Position Covariance
         "c_sigma_r", 
         "c_sigma_t", 
         "c_sigma_n", 
         "c_ct_r", 
         "c_cn_r", 
         "c_cn_t", 
-        "max_risk_estimate",
-        "max_risk_scaling",
-        "mahalanobis_distance",     
-        "t_position_covariance_det",
-        "c_position_covariance_det"
+
+        # Target Velocity Covariance
+        "t_sigma_rdot",
+        "t_sigma_tdot",
+        "t_sigma_ndot",
+        "t_ctdot_rdot",
+        "t_cndot_rdot",
+        "t_cndot_tdot",
+
+        # Chaser Velocity Covariance 
+        "c_sigma_rdot",
+        "c_sigma_tdot",
+        "c_sigma_ndot",
+        "c_ctdot_rdot",
+        "c_cndot_rdot",
+        "c_cndot_tdot",
+
+        # Target Cross-Correlation Covariance
+        "t_cndot_r",
+        "t_cndot_t",
+        "t_cndot_n",
+        "t_crdot_r",
+        "t_crdot_t",
+        "t_crdot_n",
+        "t_ctdot_r",
+        "t_ctdot_t",
+        "t_ctdot_n",
+
+        # Chaser Cross-Correlation Covariance
+        "c_cndot_r",
+        "c_cndot_t",
+        "c_cndot_n",
+        "c_crdot_r",
+        "c_crdot_t",
+        "c_crdot_n",
+        "c_ctdot_r",
+        "c_ctdot_t",
+        "c_ctdot_n",
     ]
 
     data = pd.read_csv(data_path, usecols=columns)
@@ -126,29 +169,41 @@ def esa_chaser_absolute_state(event: pd.Series,
 
 def esa_covariances(event: pd.Series) -> tuple[Covariance, Covariance]:
 
-    t_c_rr = event["t_sigma_r"]**2
-    t_c_tt = event["t_sigma_t"]**2
-    t_c_nn = event["t_sigma_n"]**2
-    t_c_rt = event["t_ct_r"]*event["t_sigma_r"]*event["t_sigma_t"]
-    t_c_rn = event["t_cn_r"]*event["t_sigma_r"]*event["t_sigma_n"]
-    t_c_tn = event["t_cn_t"]*event["t_sigma_t"]*event["t_sigma_n"]
+    def build_covariance(prefix: str) -> Covariance:
 
-    target_covariance = np.array([[t_c_rr, t_c_rt, t_c_rn], 
-                                  [t_c_rt, t_c_tt, t_c_tn], 
-                                  [t_c_rn, t_c_tn, t_c_nn]])
+        sigma_r = event[f"{prefix}_sigma_r"]
+        sigma_t = event[f"{prefix}_sigma_t"]
+        sigma_n = event[f"{prefix}_sigma_n"]
+        sigma_rdot = event[f"{prefix}_sigma_rdot"]
+        sigma_tdot = event[f"{prefix}_sigma_tdot"]
+        sigma_ndot = event[f"{prefix}_sigma_ndot"]
 
-    c_c_rr = event["c_sigma_r"]**2
-    c_c_tt = event["c_sigma_t"]**2
-    c_c_nn = event["c_sigma_n"]**2
-    c_c_rt = event["c_ct_r"]*event["c_sigma_r"]*event["c_sigma_t"]
-    c_c_rn = event["c_cn_r"]*event["c_sigma_r"]*event["c_sigma_n"]
-    c_c_tn = event["c_cn_t"]*event["c_sigma_t"]*event["c_sigma_n"]
+        position_covariance = np.array([
+            [sigma_r**2, event[f"{prefix}_ct_r"]*sigma_r*sigma_t, event[f"{prefix}_cn_r"]*sigma_r*sigma_n],
+            [event[f"{prefix}_ct_r"]*sigma_r*sigma_t, sigma_t**2, event[f"{prefix}_cn_t"]*sigma_t*sigma_n],
+            [event[f"{prefix}_cn_r"]*sigma_r*sigma_n, event[f"{prefix}_cn_t"]*sigma_t*sigma_n, sigma_n**2],
+        ])
 
-    chaser_covariance = np.array([[c_c_rr, c_c_rt, c_c_rn], 
-                                  [c_c_rt, c_c_tt, c_c_tn], 
-                                  [c_c_rn, c_c_tn, c_c_nn]])
-    
-    return Covariance(target_covariance), Covariance(chaser_covariance)
+        velocity_covariance = np.array([
+            [sigma_rdot**2, event[f"{prefix}_ctdot_rdot"]*sigma_rdot*sigma_tdot, event[f"{prefix}_cndot_rdot"]*sigma_rdot*sigma_ndot],
+            [event[f"{prefix}_ctdot_rdot"]*sigma_rdot*sigma_tdot, sigma_tdot**2, event[f"{prefix}_cndot_tdot"]*sigma_tdot*sigma_ndot],
+            [event[f"{prefix}_cndot_rdot"]*sigma_rdot*sigma_ndot, event[f"{prefix}_cndot_tdot"]*sigma_tdot*sigma_ndot, sigma_ndot**2],
+        ])
+
+        position_velocity_covariance = np.array([
+            [event[f"{prefix}_crdot_r"]*sigma_r*sigma_rdot, event[f"{prefix}_ctdot_r"]*sigma_r*sigma_tdot, event[f"{prefix}_cndot_r"]*sigma_r*sigma_ndot],
+            [event[f"{prefix}_crdot_t"]*sigma_t*sigma_rdot, event[f"{prefix}_ctdot_t"]*sigma_t*sigma_tdot, event[f"{prefix}_cndot_t"]*sigma_t*sigma_ndot],
+            [event[f"{prefix}_crdot_n"]*sigma_n*sigma_rdot, event[f"{prefix}_ctdot_n"]*sigma_n*sigma_tdot, event[f"{prefix}_cndot_n"]*sigma_n*sigma_ndot],
+        ])
+
+        covariance = np.block([
+            [position_covariance, position_velocity_covariance],
+            [position_velocity_covariance.T, velocity_covariance],
+        ])
+
+        return Covariance(covariance)
+
+    return build_covariance("t"), build_covariance("c")
 
 
 def keplerian_to_cartesian(mu: float,
